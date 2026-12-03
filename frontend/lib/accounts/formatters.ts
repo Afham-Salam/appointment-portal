@@ -16,6 +16,14 @@ export function summarize(rows: Transaction[]) {
   return { income, expense, net: income - expense, client, other: income - client };
 }
 
+export function summarizeCash(net: number, transfers: readonly { amount: number }[]) {
+  const transferredToBank = transfers.reduce(
+    (total, transfer) => total + Math.round(Number(transfer.amount) * 100),
+    0,
+  );
+  return { transferredToBank, cashInHand: net - transferredToBank };
+}
+
 export function monthlyReport(rows: Transaction[], from: string, to: string, grouping: "Daily" | "Monthly" = "Monthly") {
   const result = [];
   if (grouping === "Daily") {
