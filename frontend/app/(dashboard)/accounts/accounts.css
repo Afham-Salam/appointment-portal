@@ -1,7 +1,24 @@
+.accounts-page {
+  --accounts-control-radius: 6px;
+}
+
 .accounts-page .page-heading .ant-btn,
 .accounts-page .ant-card-head .ant-btn,
-.accounts-page .accounts-toolbar .ant-btn {
-  border-radius: 6px;
+.accounts-page .accounts-toolbar .ant-btn,
+.accounts-page .accounts-toolbar .accounts-date-range,
+.accounts-page .accounts-toolbar button[aria-pressed],
+.accounts-page .accounts-transaction-filters .ant-select {
+  border-radius: var(--accounts-control-radius);
+}
+
+.accounts-page .accounts-transaction-filters .ant-input-search .ant-input-affix-wrapper {
+  border-start-start-radius: var(--accounts-control-radius);
+  border-end-start-radius: var(--accounts-control-radius);
+}
+
+.accounts-page .accounts-transaction-filters .ant-input-search .ant-input-search-btn {
+  border-start-end-radius: var(--accounts-control-radius);
+  border-end-end-radius: var(--accounts-control-radius);
 }
 
 .accounts-page .table-actions {

@@ -41,7 +41,7 @@ import {
   addBankTransfer,
   deleteBankTransfer
 } from "@/lib/actions/finance";
-import { monthlyReport, summarize } from "@/lib/accounts/formatters";
+import { monthlyReport, summarize, summarizeCash } from "@/lib/accounts/formatters";
 import { exportFinance } from "@/lib/accounts/export";
 import type {
   AuditEntry,
@@ -140,13 +140,11 @@ function AccountsContent() {
   const [pendingPaymentsLoading, setPendingPaymentsLoading] = useState(true);
   const [bankTransfers, setBankTransfers] = useState<BankTransfer[]>([]);
 const [bankLoading, setBankLoading] = useState(true);
-const [bankTotal, setBankTotal] = useState(0);
 
 const fetchBankTransfers = async () => {
   setBankLoading(true);
-  const { transfers, total } = await getBankTransfers();
+  const { transfers } = await getBankTransfers();
   setBankTransfers(transfers);
-  setBankTotal(total);
   setBankLoading(false);
 };
 
@@ -199,6 +197,10 @@ const fetchBankTransfers = async () => {
     [transactions, period],
   );
   const totals = summarize(rows);
+  const periodTransfers = bankTransfers.filter(
+    (transfer) => transfer.date >= period.from && transfer.date <= period.to,
+  );
+  const cashTotals = summarizeCash(totals.net, periodTransfers);
   const report = monthlyReport(rows, period.from, period.to, period.mode);
   const previousRange = (() => {
     const days = dayjs(period.to).diff(dayjs(period.from), "day") + 1;
@@ -278,7 +280,7 @@ const fetchBankTransfers = async () => {
   const download = async () => {
     setExporting(true);
     try {
-      await exportFinance(filteredRows, rows, period.from, period.to, period.mode);
+      await exportFinance(filteredRows, rows, period.from, period.to, period.mode, periodTransfers);
     } catch {
       message.error("Could not export the report. Please try again.");
     } finally {
@@ -334,7 +336,7 @@ const fetchBankTransfers = async () => {
         totals={totals}
         previous={previousRows.length ? summarize(previousRows) : null}
         pendingPayments={pendingPayments}
-        bankTotal={bankTotal}
+        cashTotals={cashTotals}
       />
       <p className="text-xs text-gray-500">
         INR · January–December reporting year · {period.from} to {period.to} ·
@@ -406,7 +408,7 @@ const fetchBankTransfers = async () => {
       label: "Bank transfers",
       children: (
         <BankTransferSection
-          transfers={bankTransfers}
+          transfers={periodTransfers}
           loading={bankLoading}
           onAdd={async (data) => {
             const result = await addBankTransfer(data);
@@ -437,7 +439,7 @@ const fetchBankTransfers = async () => {
         extra={<Tag>{filteredRows.length} transactions</Tag>}
         styles={{ body: { padding: 0 } }}
       >
-        <div className="flex flex-wrap gap-3 p-5">
+        <div className="accounts-transaction-filters flex flex-wrap gap-3 p-5">
           <Input.Search
             aria-label="Search transactions"
             placeholder="Search client, payee or reference"
