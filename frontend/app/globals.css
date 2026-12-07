@@ -895,3 +895,22 @@ h6 {
     display: none !important;
   }
 }
+
+.status.closed {
+  background: #e8edf2;
+  color: #45566a;
+}
+
+.table-actions > button.close-treatment-button {
+  background: #45566a;
+  border-color: #45566a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.table-actions > button.close-treatment-button:hover {
+  background: #344356;
+  border-color: #344356;
+  opacity: 1;
+}

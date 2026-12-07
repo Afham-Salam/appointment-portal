@@ -39,10 +39,12 @@ import StudentAttendanceModal, {
   type StudentAttendanceRecord,
 } from "@/components/students/StudentAttendanceModal";
 import { Select, ConfigProvider } from "antd";
+import CloseTreatmentModal from "@/components/appointment/CloseTreatmentModal";
 import DeleteConfirmationModal from "@/components/ui/DeleteConfirmationModal";
 import { useRole } from "@/components/context/RoleContext";
 
 type StudentRow = {
+  status: "Accepted" | "Closed";
   id: string;
   name: string;
   phone: string;
@@ -82,6 +84,9 @@ export default function StudentsPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const pageSize = 10;
+  const [status, setStatus] = useState("all");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [closing, setClosing] = useState<StudentRow | null>(null);
   const [attendanceFilter, setAttendanceFilter] = useState("all");
   const [dateRange, setDateRange] = useState<
     [Dayjs | null, Dayjs | null] | null
@@ -125,6 +130,7 @@ export default function StudentsPage() {
         const { clients: data, total: count } = await getApprovedClients({
           page,
           pageSize,
+          status,
           search: searchQuery || undefined,
           clientType: "Student",
           dateFrom: dateRange?.[0]?.format("YYYY-MM-DD") || undefined,
@@ -146,7 +152,7 @@ export default function StudentsPage() {
       }
     }
     fetchStudents();
-  }, [page, searchQuery, dateRange]);
+  }, [page, searchQuery, dateRange, status, refreshKey]);
 
   const [searchInput, setSearchInput] = useState("");
   useEffect(() => {
@@ -316,11 +322,28 @@ const summary = cfg
     // },
 
     {
+      title: "Status",
+      key: "status",
+      render: (row) => (
+        <span className={`status ${row.status.toLowerCase()}`}>{row.status}</span>
+      ),
+    },
+    {
       title: "Actions",
       key: "actions",
       render: (row) => {
         return (
           <div className="table-actions">
+            {role === "admin" && row.status === "Accepted" && (
+              <button
+                type="button"
+                className="close-treatment-button"
+                aria-label={`Close treatment for ${row.name}`}
+                onClick={() => setClosing(row)}
+              >
+                Close
+              </button>
+            )}
             {role === "admin" && (
               <button
                 type="button"
@@ -494,6 +517,21 @@ const summary = cfg
             }}
           />
         </ConfigProvider>
+
+        <Select
+          aria-label="Treatment status"
+          value={status}
+          className="h-10 w-full sm:min-w-40 lg:w-40"
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+          options={[
+            { value: "all", label: "All statuses" },
+            { value: "Accepted", label: "Accepted" },
+            { value: "Closed", label: "Closed" },
+          ]}
+        />
       </FilterHeader>
       <section className="content-card">
         <DataTable
@@ -653,6 +691,15 @@ const summary = cfg
         client={reportStudent}
         open={Boolean(reportStudent)}
         onClose={() => setReportStudent(null)}
+      />
+      <CloseTreatmentModal
+        target={closing ? { clientId: closing.id } : null}
+        name={closing?.name}
+        onCancel={() => setClosing(null)}
+        onClosed={() => {
+          setPage(1);
+          setRefreshKey((value) => value + 1);
+        }}
       />
       <DeleteConfirmationModal
         open={!!deleteStudent}

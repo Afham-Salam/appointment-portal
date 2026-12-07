@@ -27,6 +27,7 @@ import {
   toNotifyDetails,
   type AppointmentNotifyDetails,
 } from "@/components/appointment/AppointmentConfirmationPdf";
+import CloseTreatmentModal from "@/components/appointment/CloseTreatmentModal";
 import DeleteConfirmationModal from "@/components/ui/DeleteConfirmationModal";
 import ReportDownloadModal from "@/components/clientDetails/ReportDownloadModal";
 import ClientPaymentModal, {
@@ -63,7 +64,7 @@ import {
 } from "@/lib/actions/appointments";
 import { useRole } from "@/components/context/RoleContext";
 
-type Status = "Pending" | "Accepted" | "Rejected";
+type Status = "Pending" | "Accepted" | "Rejected" | "Closed";
 export type ClientType = "Student" | "Client";
 export type Appointment = {
   id: string; // changed from number to string
@@ -936,6 +937,7 @@ export default function AppointmentsPage() {
   const [notifyDetails, setNotifyDetails] =
     useState<AppointmentNotifyDetails | null>(null);
   const [query, setQuery] = useState("");
+  const [closing, setClosing] = useState<Appointment | null>(null);
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [dateRange, setDateRange] = useState<
     [Dayjs | null, Dayjs | null] | null
@@ -1099,9 +1101,19 @@ export default function AppointmentsPage() {
       key: "actions",
       render: (row) => (
         <div className="table-actions">
+          {role === "admin" && row.status === "Accepted" && (
+            <button
+                type="button"
+                className="close-treatment-button"
+                aria-label={`Close treatment for ${row.name}`}
+                onClick={() => setClosing(row)}
+              >
+              Close
+            </button>
+          )}
           {/* Reserve the same space so Edit/Delete stay aligned in every row. */}
           <span className="view-slot">
-            {role === "admin" && row.status === "Accepted" && (
+            {role === "admin" && (row.status === "Accepted" || row.status === "Closed") && (
               <button
                 className="view-button"
                 title="View details"
@@ -1208,6 +1220,7 @@ export default function AppointmentsPage() {
           { value: "Accepted", label: "Accepted" },
           { value: "Pending", label: "Pending" },
           { value: "Rejected", label: "Rejected" },
+          { value: "Closed", label: "Closed" },
         ]}
         dateRange={dateRange}
       />
@@ -1262,6 +1275,12 @@ export default function AppointmentsPage() {
         open={notifyDetails !== null}
         details={notifyDetails}
         onClose={() => setNotifyDetails(null)}
+      />
+      <CloseTreatmentModal
+        target={closing ? { appointmentId: closing.id } : null}
+        name={closing?.name}
+        onCancel={() => setClosing(null)}
+        onClosed={() => { fetchAppointments(); }}
       />
       <DeleteConfirmationModal
         open={appointmentToDelete !== null}

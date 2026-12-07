@@ -86,7 +86,7 @@ export default function DashboardPage() {
             title: "Actions",
             key: "actions",
             render: (row: AppointmentRow) =>
-              row.status === "Accepted" ? (
+              (row.status === "Accepted" || row.status === "Closed") ? (
                 <Link
                   className="inline-flex rounded-md bg-[#bceecb] px-3 py-2 text-xs font-semibold text-[#144229]"
                   href={`/client/viewdetails?id=${row.clientId}`}

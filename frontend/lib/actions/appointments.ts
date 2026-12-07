@@ -225,7 +225,7 @@ if (search && search.trim()) {
       countryCode: client.country_code || '+91',
       phone: client.phone || '',
       clientType: (client.client_type || 'Client') as 'Student' | 'Client',
-      status: apt.status as 'Pending' | 'Accepted' | 'Rejected',
+      status: apt.status as 'Pending' | 'Accepted' | 'Rejected' | 'Closed',
       createdAt: new Date(apt.created_at).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -255,6 +255,38 @@ export async function updateAppointmentStatus(
     .eq('id', appointmentId)
 
   if (error) return { error: error.message }
+  return { success: true }
+}
+
+// Close one appointment, or all accepted appointments for a treatment case.
+export async function closeTreatment(target: { appointmentId: string } | { clientId: string }) {
+  const { supabase, user } = await getAuthenticatedUser()
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+  if (profileError || profile?.role !== 'admin') return { error: 'Only admins can close treatment.' }
+
+  let query = supabase
+    .from('appointments')
+    .update({ status: 'Closed' })
+    .eq('status', 'Accepted')
+  if ('appointmentId' in target) {
+    if (!target.appointmentId) return { error: 'Choose an appointment.' }
+    query = query.eq('id', target.appointmentId)
+  } else {
+    if (!target.clientId) return { error: 'Choose a client or student.' }
+    query = query.eq('client_id', target.clientId)
+  }
+  const { data, error } = await query.select('id')
+  if (error) {
+    if (error.code === '23514' && error.message.includes('appointments_status_check')) {
+      return { error: 'The database needs the Closed status update. Ask an administrator to apply the appointment status migration in Supabase, then try again.' }
+    }
+    return { error: error.message }
+  }
+  if (!data?.length) return { error: 'No accepted appointments remain to close. Refresh the list.' }
   return { success: true }
 }
 
@@ -443,6 +475,7 @@ export async function getApprovedClients(params?: {
   pageSize?: number
   search?: string
   clientType?: string
+  status?: string
   dateFrom?: string
   dateTo?: string
 }) {
@@ -452,6 +485,7 @@ export async function getApprovedClients(params?: {
     pageSize = 10,
     search,
     clientType,
+    status,
     dateFrom,
     dateTo,
   } = params || {}
@@ -462,7 +496,7 @@ export async function getApprovedClients(params?: {
   let appointmentQuery = supabase
     .from('appointments')
     .select('client_id, scheduled_date,scheduled_time,location,appointment_days')
-    .eq('status', 'Accepted')
+    .in('status', ['Accepted', 'Closed'])
     .order('scheduled_date', { ascending: false })
 
   if (dateFrom) {
@@ -472,7 +506,9 @@ export async function getApprovedClients(params?: {
     appointmentQuery = appointmentQuery.lte('scheduled_date', dateTo)
   }
 
-  const { data: matchingAppointments } = await appointmentQuery
+  const { data: matchingAppointments, error: appointmentError } = await appointmentQuery
+
+  if (appointmentError) return { clients: [], total: 0, error: appointmentError.message }
 
   if (!matchingAppointments || matchingAppointments.length === 0) {
     return { clients: [], total: 0, error: null }
@@ -504,7 +540,7 @@ export async function getApprovedClients(params?: {
     `,
       { count: 'exact' },
     )
-    .eq('appointments.status', 'Accepted')
+    .in('appointments.status', ['Accepted', 'Closed'])
     .eq('is_deleted', false)
     .in('id', clientOrder)
 
@@ -516,7 +552,7 @@ export async function getApprovedClients(params?: {
     query = query.or(`name.ilike.%${search.trim()}%,phone.ilike.%${search.trim()}%`)
   }
 
-  const { data, count, error } = await query
+  const { data, error } = await query
 
   if (error) return { error: error.message, clients: [], total: 0 }
 
@@ -575,6 +611,7 @@ export async function getApprovedClients(params?: {
         day: 'numeric',
         year: 'numeric',
       }),
+      status: appts.some(appointment => appointment.status === 'Accepted') ? 'Accepted' : 'Closed',
       totalAppointments: appts.length,
       scheduledDate: latestDates.get(c.id) || '',
       scheduledTime: latestTimes.get(c.id) || '',
@@ -616,6 +653,7 @@ export async function getApprovedClients(params?: {
   const sorted = clientOrder
     .filter((id) => clientsMap.has(id))
     .map((id) => clientsMap.get(id))
+    .filter(client => !status || status === 'all' || client.status === status)
 
   const paginated = sorted.slice(from, to + 1)
 
@@ -680,7 +718,7 @@ const { data: appointment } = await supabase
   .from('appointments')
   .select('*')
   .eq('client_id', clientId)
-  .eq('status', 'Accepted')
+  .in('status', ['Accepted', 'Closed'])
   .order('created_at', { ascending: false })
   .limit(1)
   .single()
