@@ -16,6 +16,7 @@ import {
 import dayjs, { type Dayjs } from "dayjs";
 import {
   FiCalendar,
+  FiBell,
   FiCheck,
   FiCheckCircle,
   FiDollarSign,
@@ -131,6 +132,43 @@ export default function StudentAttendanceModal({
     (sum, item) => sum + (item.paidAmount || 0),
     0,
   );
+
+  const notifyAttendance = (record: StudentAttendanceRecord) => {
+    if (!student?.phone) return;
+    const phone = student.phone.replace(/\D/g, "");
+    const firstAttendance = records.find((item) => item.attendanceNo === 1);
+    const message = [
+      "Treasure Counseling Center",
+      "",
+      `Hello ${toTitleCase(student.name)},`,
+      "✅ Attendance marked successfully",
+      `${dayjs(record.date).format("DD MMM YYYY")} - Attendance ${record.attendanceNo}`,
+    ].join("\n");
+    window.open(
+      `https://api.whatsapp.com/send/?phone=${phone}&text=${encodeURIComponent(message)}&type=phone_number&app_absent=0`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
+  const notifyAllAttendance = () => {
+    if (!student?.phone || records.length === 0) return;
+    const phone = student.phone.replace(/\D/g, "");
+    const message = [
+      "Treasure Counseling Center",
+      "",
+      `Hello ${toTitleCase(student.name)},`,
+      "Your attendance history:",
+      ...[...records]
+        .sort((a, b) => a.attendanceNo - b.attendanceNo)
+        .map((record) => `${dayjs(record.date).format("DD MMM YYYY")} - Attendance ${record.attendanceNo}`),
+    ].join("\n");
+    window.open(
+      `https://api.whatsapp.com/send/?phone=${phone}&text=${encodeURIComponent(message)}&type=phone_number&app_absent=0`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -401,9 +439,21 @@ export default function StudentAttendanceModal({
               <span className="text-xs font-bold uppercase tracking-wider text-[#144229]">
                 Attendance &amp; Payment History
               </span>
-              <span className="text-xs font-medium text-[#667362]">
-                {records.length} session{records.length === 1 ? "" : "s"}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-[#667362]">
+                  {records.length} session{records.length === 1 ? "" : "s"}
+                </span>
+                <button
+                  type="button"
+                  disabled={!student?.phone || records.length === 0}
+                  className="cursor-pointer rounded-md border border-[#bceecb] bg-white p-1.5 text-[#2D5A3F] hover:bg-[#e8f7ee] disabled:cursor-not-allowed disabled:opacity-40"
+                  title="Send all attendance history on WhatsApp"
+                  aria-label={`Send all attendance history for ${student?.name ?? "student"} on WhatsApp`}
+                  onClick={notifyAllAttendance}
+                >
+                  <FiBell className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             {records.length > 0 ? (
@@ -461,6 +511,17 @@ export default function StudentAttendanceModal({
                           {rec.notes || "—"}
                         </td>
                         <td className="px-3.5 py-2.5">
+                          <div className="flex items-center gap-1">
+  <button
+    type="button"
+    disabled={!student?.phone}
+    className="cursor-pointer rounded-md border border-[#bceecb] bg-white p-1.5 text-[#2D5A3F] hover:bg-[#e8f7ee] disabled:cursor-not-allowed disabled:opacity-40"
+    title="Notify attendance on WhatsApp"
+    aria-label={`Notify ${student?.name ?? "student"} about attendance on WhatsApp`}
+    onClick={() => notifyAttendance(rec)}
+  >
+    <FiBell className="h-3.5 w-3.5" />
+  </button>
   {onDeleteRecord && (
     <button
       type="button"
@@ -471,6 +532,7 @@ export default function StudentAttendanceModal({
       <FiTrash2 className="h-3.5 w-3.5" />
     </button>
   )}
+</div>
 </td>
                       </tr>
                     ))}

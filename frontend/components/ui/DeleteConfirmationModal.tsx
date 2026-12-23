@@ -52,7 +52,7 @@ export default function DeleteConfirmationModal({
         }
         confirmLoading={confirmLoading}
         closable={!confirmLoading}
-        maskClosable={!confirmLoading}
+        mask={{ closable: !confirmLoading }}
         onCancel={() => { if (!confirmLoading) onCancel(); }}
         onOk={onConfirm}
         okText={actionText}
